@@ -6,7 +6,7 @@ import { TRIAL_ANNOUNCEMENT } from '@/core/config/event'
 import MapLogo from '@testimonies/components/MapLogo.vue'
 import SocialIcon from '@/shared/components/SocialIcon.vue'
 
-// Cierre del envío: confirma que el testimonio quedó guardado, anuncia el juicio a la CFE en enero (sin fecha exacta)
+// Cierre del envío: confirma que el testimonio quedó guardado, anuncia el juicio a la CFE (del 15 al 21 de marzo de 2027)
 // e invita a seguir las redes. Se muestra encima de la pantalla del folio, que queda detrás al cerrar
 const props = defineProps<{ published: boolean; hasFolio: boolean }>()
 const emit = defineEmits<{ close: [] }>()
@@ -87,7 +87,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey, true))
             </p>
           </div>
 
-          <!-- Boleto: el juicio a la CFE en enero (sin día) -->
+          <!-- Boleto: el juicio a la CFE, del 15 al 21 de marzo de 2027 -->
           <article
             class="on-light tm-stagger relative mt-3 shrink-0 -rotate-1 rounded-[20px] border-[2.5px] border-black bg-neon-lime text-left shadow-[4px_4px_0_0_#000] dark:shadow-[4px_4px_0_0_#fff]"
             style="--i: 4"
@@ -98,10 +98,11 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey, true))
             </span>
 
             <div class="flex items-center gap-3 px-3.5 pt-5 pb-3.5 short:pt-4 short:pb-3">
-              <!-- Mes en bloque, como hoja de calendario -->
+              <!-- Mes y días en bloque, como hoja de calendario -->
               <div class="flex w-14 shrink-0 flex-col items-center overflow-hidden rounded-xl border-[2.5px] border-black bg-white">
                 <span class="w-full bg-black text-center text-[10px] font-black tracking-[0.18em] text-neon-lime">{{ EVENT.year }}</span>
-                <span class="py-1.5 text-xl leading-none font-black tracking-wide uppercase">{{ EVENT.month }}</span>
+                <span class="pt-1.5 text-xl leading-none font-black tracking-wide uppercase">{{ EVENT.month }}</span>
+                <span class="pb-1.5 text-[11px] leading-tight font-black whitespace-nowrap">{{ EVENT.days }}</span>
               </div>
               <div class="min-w-0">
                 <h3 id="event-title" class="text-[15px] leading-tight font-black text-balance uppercase">{{ EVENT.headline }}</h3>
