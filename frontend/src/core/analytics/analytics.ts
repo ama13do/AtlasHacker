@@ -1,6 +1,7 @@
 import { watch } from 'vue'
 import type { Router } from 'vue-router'
 import { useConsent } from '@/core/consent/consent'
+import { capturePosthog } from '@/core/analytics/posthog'
 
 // Google Tag Manager con Modo de consentimiento v2. Nada se descarga ni se envía hasta que la persona acepta
 // la analítica en el aviso de cookies; si después la retira, se deniega el almacenamiento y se borran las
@@ -88,8 +89,10 @@ export function setupAnalytics(router: Router) {
 }
 
 // Evento de clic o acción. Nombres en snake_case; parámetros cortos y sin datos personales.
-// En GTM: activador «Evento personalizado» y etiqueta de evento de GA4 que lea los parámetros del dataLayer
+// En GTM: activador «Evento personalizado» y etiqueta de evento de GA4 que lea los parámetros del dataLayer.
+// También llega a PostHog (posthog.ts) con el mismo nombre y parámetros.
 export function track(event: string, params: Record<string, string | number | boolean | undefined> = {}) {
+  capturePosthog(event, params)
   if (!loaded || isStaffArea(currentPath)) return
   dataLayer().push({ event, ...params })
 }

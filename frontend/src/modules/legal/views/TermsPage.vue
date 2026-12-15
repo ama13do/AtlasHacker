@@ -157,11 +157,13 @@ const SECTIONS = [
     <section id="analitica">
       <h2>13. Cookies y analítica</h2>
       <p>
-        El sitio usa cookies necesarias para funcionar y, solo con tu consentimiento, <strong>Google Tag Manager</strong> y
-        <strong>Google Analytics</strong> para conocer de forma agregada cómo se usa y mejorar tu experiencia. Tag Manager es el gestor que carga la
-        analítica: no se activa hasta que la aceptas y por sí mismo no guarda cookies. Con estas herramientas no se comparten tu nombre, correo,
-        teléfono, folio ni el contenido de tu testimonio, y sus funciones publicitarias están desactivadas. Google trata esa información conforme a sus
-        propias políticas. Puedes aceptar o rechazar la
+        El sitio usa cookies necesarias para funcionar y, solo con tu consentimiento, <strong>Google Tag Manager</strong>,
+        <strong>Google Analytics</strong> y <strong>PostHog</strong> para conocer de forma agregada cómo se usa y mejorar tu experiencia. Tag Manager
+        es el gestor que carga la analítica: no se activa hasta que la aceptas y por sí mismo no guarda cookies. PostHog cuenta los clics y guarda
+        grabaciones anónimas de cómo se recorre el sitio, en las que nunca se ve lo que escribes en los campos y que ocultan todo el texto del
+        formulario y de «Mi folio». Con estas herramientas no se comparten tu nombre, correo, teléfono, folio ni el contenido de tu testimonio, y sus
+        funciones publicitarias están desactivadas. Google y PostHog tratan esa información conforme a sus propias políticas. Puedes aceptar o
+        rechazar la
         analítica, y cambiar tu elección en cualquier momento, en la <RouterLink :to="{ name: LEGAL_ROUTES.cookies.name }">política de cookies</RouterLink>.
       </p>
     </section>

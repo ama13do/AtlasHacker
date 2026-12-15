@@ -6,8 +6,9 @@ import { computed, ref } from 'vue'
 // en este navegador y se puede cambiar en cualquier momento desde «Preferencias de cookies».
 
 const STORAGE_KEY = 'atlashacker:consent'
-// Si cambia lo que se pide (p. ej. una categoría nueva), subir la versión vuelve a preguntar
-const CONSENT_VERSION = 1
+// Si cambia lo que se pide (p. ej. una categoría nueva), subir la versión vuelve a preguntar.
+// 2: la analítica suma PostHog con grabaciones de sesión
+const CONSENT_VERSION = 2
 
 export interface ConsentChoice {
   v: number
