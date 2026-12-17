@@ -15,6 +15,7 @@ const year = new Date().getFullYear()
         Escucha · Registra · Verifica · Folia · <span class="hl-box hl-lime text-sm" style="--hl-delay: 0.8s">Pregunta</span>
       </p>
       <nav class="flex flex-wrap gap-4 font-semibold" aria-label="Pie de página">
+        <RouterLink :to="{ name: 'faq' }" class="hover:underline">Preguntas frecuentes</RouterLink>
         <RouterLink :to="{ name: 'my-folio' }" class="hover:underline">Mi folio</RouterLink>
         <a href="https://hxnf.mx" target="_blank" rel="noopener" class="hover:underline">hxnf.mx ↗</a>
       </nav>
@@ -29,5 +30,6 @@ const year = new Date().getFullYear()
         <a :href="`mailto:${LEGAL.email}`" class="font-semibold hover:underline sm:ml-auto">{{ LEGAL.email }}</a>
       </div>
     </div>
+    <slot />
   </footer>
 </template>

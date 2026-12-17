@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import type { AuthorityAnswer, CommitmentArrived, FindingState, FollowUp, FollowUpChanges } from '@testimonies/types/testimony'
-import { ANSWER_LABELS, ARRIVED_LABELS, FINDING } from '@testimonies/utils/followUp'
+import type { AuthorityAnswer, CommitmentArrived, FollowUp, FollowUpChanges } from '@testimonies/types/testimony'
+import { ANSWER_LABELS, ARRIVED_LABELS } from '@testimonies/utils/followUp'
 
 // Seguimiento de un compromiso (Excel, Mi folio): ¿llegó a tu comunidad?, solicitud de información y respuesta
 const props = defineProps<{ commitmentId: string; entry?: FollowUp; saving?: boolean }>()
@@ -13,7 +13,6 @@ const ARRIVED = [
 ]
 const ANSWERS = Object.entries(ANSWER_LABELS).map(([value, label]) => ({ value, label }))
 
-const state = computed<FindingState>(() => props.entry?.state ?? 'E1')
 const folio = ref(props.entry?.requestFolio ?? '')
 watch(
   () => props.entry?.requestFolio,
@@ -30,13 +29,6 @@ function saveFolio() {
 
 <template>
   <div class="mt-2 space-y-2 rounded-2xl border-2 border-ink/20 p-3">
-    <p class="flex flex-wrap items-center gap-2">
-      <span class="on-light rounded-full border-2 border-black px-2 py-0.5 text-[11px] font-black text-black" :class="FINDING[state].class" role="status">
-        {{ FINDING[state].label }}
-      </span>
-      <span v-if="entry?.confirmed" class="text-xs font-semibold">Confirmada por el equipo</span>
-    </p>
-
     <label :for="`${ids}-arrived`" class="block text-sm font-semibold">¿Ha llegado a tu comunidad?</label>
     <select
       :id="`${ids}-arrived`"

@@ -1,14 +1,13 @@
 // Guía después de enviar: «En una transición energética justa, las cosas deberían suceder así».
 // Réplica de la tarjeta causa → efecto del prototipo (logic/card.ts, hoja UI-MVP del Excel
 // Atlas_Obligaciones_HxNF_v5). Los textos legales y las plantillas salen de data/guide/*.json
-import commitmentsByKey from '@testimonies/data/guide/commitments-by-key.json'
 import commitmentsTable from '@testimonies/data/guide/commitments.json'
 import regions from '@testimonies/data/guide/regions.json'
 import rightsTable from '@testimonies/data/guide/rights.json'
 import stateRegions from '@testimonies/data/guide/state-regions.json'
 import subcategories from '@testimonies/data/guide/subcategories.json'
 import texts from '@testimonies/data/guide/texts.json'
-import { classifyFacts, protectionMode } from '@testimonies/data/facts'
+import { classifyFacts, FACT_LABELS, protectionMode } from '@testimonies/data/facts'
 import type { CategorySlug } from '@testimonies/types/testimony'
 import { needsRiskReview, RISK_REVIEW_NOTICE, type GuideInput, type GuideReview } from '@testimonies/utils/guideInput'
 
@@ -62,7 +61,6 @@ export interface Recipient {
 
 const SUBS = subcategories as Record<string, Subcategory>
 const RIGHTS = rightsTable as Record<string, string>
-const BY_KEY = commitmentsByKey as Record<string, { compromiso1: string; verMas: string }>
 const COMMITMENTS = commitmentsTable as Record<string, Omit<Commitment, 'id'>>
 const REGIONS = regions as Record<string, string>
 const STATE_REGION = stateRegions as Record<string, string>
@@ -73,7 +71,7 @@ export const GUIDE_TITLE = 'En una transición energética justa, las cosas debe
 
 const fill = (template: string, values: Record<string, string>) => template.replace(/\{(\w+)\}/g, (_, k: string) => values[k] ?? '')
 
-function commitment(id: string): Commitment | null {
+export function getCommitment(id: string): Commitment | null {
   const c = COMMITMENTS[id]
   return c ? { id, ...c } : null
 }
@@ -219,13 +217,6 @@ export function buildGuide(t: GuideInput, review?: GuideReview | null) {
   if (!sub) return null
 
   const region = STATE_REGION[t.state] ?? ''
-  const byKey = BY_KEY[`${principal}|${region}`]
-  // El compromiso destacado por el revisor pasa al frente; los demás quedan en «Ver más»
-  const firstId = review?.commitment || byKey?.compromiso1 || ''
-  const moreIds = byKey
-    ? [byKey.compromiso1, ...byKey.verMas.split('; ')].filter((id, i, all) => id && id !== firstId && all.indexOf(id) === i)
-    : []
-
   const protection = protectionMode(t.facts, t.threats)
   const riskReview = needsRiskReview(t, principal)
   // Megaproyecto o central fósil (principal o secundario): centro del municipio (UI-4)
@@ -237,17 +228,14 @@ export function buildGuide(t: GuideInput, review?: GuideReview | null) {
     ? 'Solo el estado, anónimo'
     : (municipalCenter ? 'Centro del municipio' : 'Cuadrícula de ~1 km') + (anonymous ? m.anonimo : m.con_nombre)
   const municipality = t.municipality.trim()
-  const publicPlace = protection
-    ? `Solo el estado (${t.state})`
-    : `${municipalCenter ? 'Centro del municipio de' : 'Cuadrícula de ~1 km dentro de'} ${[municipality, t.state].filter(Boolean).join(', ')}`
-
   const recipients = recipientsFor(principal, sub.responsable)
 
   let rightsText = RIGHTS[`${principal}|${climate === principal ? '' : climate}`] ?? sub.derechos
   if (review?.right) rightsText += ` · ${reviewRight(review.right)}`
 
   const place = [t.place.trim(), t.municipality.trim(), t.state].filter(Boolean).join(', ')
-  const suggested = fill(texts.pregunta_sugerida, { etiqueta: sub.etiqueta.toLowerCase(), municipio: t.municipality.trim(), estado: t.state })
+  const subcategoryLabel = t.facts[0] === 'otro' && principal === classified.subcategory && !review?.subcategory ? FACT_LABELS.otro : sub.etiqueta
+  const suggested = fill(texts.pregunta_sugerida, { etiqueta: subcategoryLabel.toLowerCase(), municipio: municipality, estado: t.state })
   const question = t.tribunalQuestion.trim() || suggested
 
   const complaint =
@@ -268,7 +256,7 @@ export function buildGuide(t: GuideInput, review?: GuideReview | null) {
   return {
     principal,
     category: CATEGORY_BY_PREFIX[principal.slice(0, 2)] ?? classified.category,
-    subcategoryLabel: sub.etiqueta,
+    subcategoryLabel,
     title: t.title.trim(),
     place,
     ongoing: t.ongoing === true,
@@ -277,8 +265,6 @@ export function buildGuide(t: GuideInput, review?: GuideReview | null) {
     protection,
     riskReview,
     publicMap,
-    publicPlace,
-    author: anonymous ? 'Anónimo' : t.name.trim() || 'Anónimo',
     rights: parseRights(rightsText),
     responsible: sub.responsable,
     // « · También debe responder el gobierno estatal (LGCC, art. 8)» → sin el separador inicial
@@ -294,8 +280,6 @@ export function buildGuide(t: GuideInput, review?: GuideReview | null) {
       subject: `Solicitud de acceso a la información pública: ${[municipality, t.state].filter(Boolean).join(', ')}`,
       body: requestFor(addressees(recipients)),
     },
-    commitment: commitment(firstId),
-    moreCommitments: moreIds.map(commitment).filter((c): c is Commitment => c !== null),
     region,
     regionText: REGIONS[region] ?? '',
     regionDetail: regionDetail(region),

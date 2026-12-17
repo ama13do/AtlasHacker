@@ -1,14 +1,13 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { track } from '@/core/analytics/analytics'
-import { SINCE_LABELS } from '@testimonies/data/facts'
 import { participantService } from '@testimonies/services/participant.service'
-import { useCategoriesStore } from '@testimonies/stores/categories'
-import type { FollowUp, FollowUpChanges } from '@testimonies/types/testimony'
+import type { CategorySlug, FollowUp, FollowUpChanges } from '@testimonies/types/testimony'
 import {
   AUTHORITIES_DUTY,
   buildGuide,
   FOLLOW_UP_BCC,
+  getCommitment,
   GUIDE_TITLE,
   RISK_REVIEW_NOTICE,
   type Grade,
@@ -16,7 +15,6 @@ import {
   type GuideReview,
 } from '@testimonies/utils/guide'
 import CategoryBadge from '@testimonies/components/CategoryBadge.vue'
-import CategoryIcon from '@testimonies/components/CategoryIcon.vue'
 import CommitmentFollowUp from '@testimonies/components/guide/CommitmentFollowUp.vue'
 import GuideText from '@testimonies/components/guide/GuideText.vue'
 import RegionBars from '@testimonies/components/guide/RegionBars.vue'
@@ -32,25 +30,32 @@ const props = defineProps<{
   participantFolio?: string
 }>()
 
-// La categoría se muestra con el nombre y color de la API
-const categories = useCategoriesStore()
-categories.load().catch(() => {})
-
 const guide = computed(() => buildGuide(props.input, props.review))
-const categoryMeta = computed(() => (guide.value ? categories.bySlug(guide.value.category) : null))
+const energyContext: Record<CategorySlug, string> = {
+  'afectaciones-cambio-climatico':
+    'Las centrales que queman gas, carbón o combustóleo emiten gases que calientan el planeta. Ese calentamiento aumenta el riesgo de olas de calor y puede agravar sequías e inundaciones. El vínculo con lo que ocurrió en tu comunidad se tiene que investigar.',
+  'inseguridad-energetica':
+    'Para entender un apagón, un cobro o la falta de luz, conviene revisar cómo se mantiene la red, cómo se cobra el servicio y qué opciones de acceso a la electricidad tiene tu comunidad. Las decisiones sobre cómo se genera la energía también influyen en las emisiones del país.',
+  megaproyectos:
+    'La transición también depende de dónde se construyen las obras eléctricas, cómo se evalúan sus impactos y cómo participan las comunidades que viven en el territorio.',
+}
 
-// Seguimiento: E1 identificado → E2 «no ha llegado» → E3 solicitud sin acreditación (la confirma el equipo)
 const canTrack = computed(() => !!props.testimonyId && !!props.participantFolio)
-const followUps = ref<Record<string, FollowUp>>({})
+const followUps = ref<FollowUp[]>([])
 const savingId = ref<string | null>(null)
 const followUpError = ref<string | null>(null)
-
-const byCommitment = (list: FollowUp[]) => Object.fromEntries(list.map((f) => [f.commitmentId, f]))
+const followUpMessage = ref<string | null>(null)
+const confirmedFindings = computed(() =>
+  followUps.value.flatMap((entry) => {
+    const commitment = entry.confirmed && getCommitment(entry.commitmentId)
+    return commitment ? [{ commitment, entry }] : []
+  }),
+)
 
 onMounted(async () => {
-  if (!canTrack.value) return
+  if (!canTrack.value || guide.value?.hydrocarbons) return
   try {
-    followUps.value = byCommitment(await participantService.listFollowUp(props.participantFolio!, props.testimonyId!))
+    followUps.value = await participantService.listFollowUp(props.participantFolio!, props.testimonyId!)
   } catch (e) {
     console.error(e)
   }
@@ -60,8 +65,12 @@ async function saveFollowUp(commitmentId: string, changes: FollowUpChanges) {
   if (!canTrack.value) return
   savingId.value = commitmentId
   followUpError.value = null
+  followUpMessage.value = null
   try {
-    followUps.value = byCommitment(await participantService.saveFollowUp(props.participantFolio!, props.testimonyId!, commitmentId, changes))
+    followUps.value = await participantService.saveFollowUp(props.participantFolio!, props.testimonyId!, commitmentId, changes)
+    if (!followUps.value.some((entry) => entry.commitmentId === commitmentId && entry.confirmed)) {
+      followUpMessage.value = 'Cambios guardados. El equipo revisará la actualización.'
+    }
   } catch (e) {
     console.error(e)
     followUpError.value = 'No pudimos guardar tu respuesta. Intenta de nuevo.'
@@ -130,10 +139,14 @@ const HEADING = 'text-base leading-tight font-black uppercase'
 <template>
   <article v-if="guide" class="space-y-1 text-left" aria-labelledby="guide-title">
     <header class="mb-5 space-y-2">
-      <p class="chip w-fit bg-black text-[11px] tracking-wider text-white uppercase dark:bg-white dark:text-black">Tu guía</p>
       <h2 id="guide-title" tabindex="-1" class="font-wide text-xl leading-tight font-black uppercase focus:outline-none @3xl:text-2xl">
         {{ GUIDE_TITLE }}
       </h2>
+      <p class="text-sm leading-relaxed text-fg/85 sm:text-base">
+        Una transición energética justa busca reemplazar el gas, el carbón y el petróleo por fuentes renovables, como el sol y el viento.
+        También implica que todas las personas tengan acceso a energía confiable y asequible, y que las comunidades y quienes trabajan en el
+        sector participen en las decisiones que les afectan.
+      </p>
       <p v-if="folio || status" class="text-xs text-fg/60">
         <template v-if="folio">Folio <span class="font-semibold tabular-nums">{{ folio }}</span></template>
         <template v-if="folio && status"> · </template>{{ status }}
@@ -188,16 +201,31 @@ const HEADING = 'text-base leading-tight font-black uppercase'
           </section>
         </li>
 
-        <!-- 3 · Quién debía evitarlo -->
+        <!-- Obligaciones relacionadas con el caso -->
         <li>
           <span class="guide-arrow" aria-hidden="true" />
           <section :class="[CARD, 'bg-tint-orange']" aria-labelledby="g-who">
-            <h3 id="g-who" :class="HEADING">Quién debía evitarlo y con qué fundamento</h3>
-            <p class="font-bold">Responsable: {{ guide.responsible }}</p>
-            <p v-if="guide.responsibleExtra" class="text-sm font-semibold">{{ guide.responsibleExtra }}</p>
-            <p class="text-sm">
-              Qué debía hacer: <GuideText :text="`«${guide.duty.text}»`" /> <span class="text-black/60">({{ guide.duty.source }})</span>
+            <h3 id="g-who" :class="HEADING">¿Qué se puede investigar en tu caso?</h3>
+            <p class="text-sm leading-relaxed">{{ energyContext[guide.category] }}</p>
+            <p v-if="guide.principal === 'CC.OMISION_PLANEACION'" class="text-sm leading-relaxed">
+              La Secretaría de Energía (SENER) debe publicar los planes del sector energético. Esos planes permiten revisar qué medidas se
+              prevén para reducir emisiones y ampliar el acceso a energías renovables.
             </p>
+            <p v-else class="text-sm leading-relaxed">
+              La disposición siguiente identifica a <strong>{{ guide.responsible }}</strong> para una obligación relacionada con este tipo de caso.
+            </p>
+            <p v-if="guide.responsibleExtra" class="text-sm font-semibold">{{ guide.responsibleExtra }}</p>
+            <details class="text-sm">
+              <summary class="cursor-pointer font-semibold">Consultar la obligación y su fuente</summary>
+              <p class="mt-2">
+                <GuideText :text="`«${guide.duty.text}»`" /> <span class="text-black/65">({{ guide.duty.source }})</span>
+              </p>
+              <a
+                v-if="guide.principal === 'CC.OMISION_PLANEACION'"
+                href="https://sidof.segob.gob.mx/notas/docFuente/5752329"
+                class="mt-1 inline-block font-semibold underline"
+              >Ley de Planeación y Transición Energética</a>
+            </details>
           </section>
         </li>
 
@@ -252,7 +280,7 @@ const HEADING = 'text-base leading-tight font-black uppercase'
                 </a>
               </div>
               <p class="text-xs text-black/70">
-                Cuando te respondan, guarda el folio y regístralo abajo en «Lo que el gobierno se comprometió a hacer». También puedes presentarla en la
+                Guarda el folio de la solicitud para consultar su respuesta. También puedes presentar la solicitud en la
                 <a href="https://www.plataformadetransparencia.org.mx/" target="_blank" rel="noopener noreferrer" class="font-semibold underline">Plataforma Nacional de Transparencia</a>.
               </p>
             </div>
@@ -261,7 +289,6 @@ const HEADING = 'text-base leading-tight font-black uppercase'
               {{ showRequest ? 'Ocultar el texto' : 'Ver, copiar o descargar el texto' }}
             </button>
             <div v-if="showRequest" id="g-request" class="space-y-3 rounded-2xl border-2 border-black bg-white p-3">
-              <p class="text-xs">Responsable según el atlas: <span class="font-bold">{{ guide.responsible }}</span></p>
               <p ref="requestText" class="text-sm leading-relaxed whitespace-pre-wrap">{{ guide.request }}</p>
               <div class="flex flex-wrap gap-2">
                 <button type="button" class="btn-hxnf btn-ink btn-sm" @click="copyRequest">{{ copied ? 'Copiada' : 'Copiar' }}</button>
@@ -272,47 +299,26 @@ const HEADING = 'text-base leading-tight font-black uppercase'
           </section>
         </li>
 
-        <!-- 6 · Compromiso del gobierno -->
-        <li>
+        <li v-if="confirmedFindings.length">
           <span class="guide-arrow" aria-hidden="true" />
           <section :class="[CARD, 'bg-tint-pink']" aria-labelledby="g-commitment">
-            <p class="chip w-fit border-black bg-white text-[11px] tracking-wider uppercase">Hallazgo por verificar</p>
-            <h3 id="g-commitment" :class="HEADING">Lo que el gobierno se comprometió a hacer</h3>
-            <template v-if="guide.commitment">
-              <p class="text-sm"><GuideText :text="`«${guide.commitment.fragmento}»`" /> <span class="text-black/60">({{ guide.commitment.fuente }})</span></p>
-              <p class="text-xs text-black/60">Responsable: {{ guide.commitment.responsable }} · {{ guide.commitment.id }}</p>
-              <CommitmentFollowUp
-                v-if="canTrack"
-                :commitment-id="guide.commitment.id"
-                :entry="followUps[guide.commitment.id]"
-                :saving="savingId === guide.commitment.id"
-                @save="saveFollowUp(guide.commitment.id, $event)"
-              />
-            </template>
-            <p v-else class="text-sm text-black/75">Todavía no identificamos un compromiso específico para tu región en este tipo de caso.</p>
-            <details v-if="guide.moreCommitments.length" class="text-sm">
-              <summary class="cursor-pointer font-semibold">Ver más ({{ guide.moreCommitments.length }})</summary>
-              <ul class="mt-2 space-y-3">
-                <li v-for="c in guide.moreCommitments" :key="c.id">
-                  <GuideText :text="`«${c.fragmento}»`" /> <span class="text-black/60">({{ c.fuente }})</span>
-                  <span class="block text-xs text-black/60">Responsable: {{ c.responsable }} · {{ c.id }}</span>
-                  <CommitmentFollowUp
-                    v-if="canTrack"
-                    :commitment-id="c.id"
-                    :entry="followUps[c.id]"
-                    :saving="savingId === c.id"
-                    @save="saveFollowUp(c.id, $event)"
-                  />
-                </li>
-              </ul>
-            </details>
-            <p v-if="canTrack" class="text-xs text-black/60">
-              E1: compromiso identificado · E2: respondiste que no ha llegado · E3: registraste una solicitud y la autoridad no
-              acreditó o no respondió (el equipo la revisa).
-            </p>
+            <h3 id="g-commitment" :class="HEADING">Hallazgos confirmados por el equipo</h3>
+            <ul class="space-y-3 text-sm">
+              <li v-for="{ commitment, entry } in confirmedFindings" :key="commitment.id">
+                <GuideText :text="`«${commitment.fragmento}»`" /> <span class="text-black/60">({{ commitment.fuente }})</span>
+                <span class="block text-xs text-black/60">{{ commitment.responsable }} · {{ commitment.id }}</span>
+                <CommitmentFollowUp
+                  :commitment-id="commitment.id"
+                  :entry="entry"
+                  :saving="savingId === commitment.id"
+                  @save="saveFollowUp(commitment.id, $event)"
+                />
+              </li>
+            </ul>
             <p v-if="followUpError" class="text-sm font-semibold text-danger" role="alert">{{ followUpError }}</p>
           </section>
         </li>
+        <li v-if="followUpMessage" :class="BLOCK" role="status">{{ followUpMessage }}</li>
 
         <!-- 7 · Tu región en datos -->
         <li v-if="guide.regionDetail">
@@ -403,50 +409,7 @@ const HEADING = 'text-base leading-tight font-black uppercase'
         </li>
       </template>
 
-      <!-- 9 · Vista previa: así se verá en el mapa cuando el equipo lo publique -->
-      <li>
-        <span class="guide-arrow" aria-hidden="true" />
-        <section class="space-y-3 rounded-[22px] border-2 border-dashed border-ink p-4" aria-labelledby="g-preview">
-          <p class="chip w-fit bg-black text-[11px] tracking-wider text-white uppercase dark:bg-white dark:text-black">Vista previa</p>
-          <h3 id="g-preview" :class="HEADING">Así se verá en el mapa</h3>
-          <p class="text-xs text-fg/70">Cuando el equipo lo revise y lo publique. Lo que no aparece aquí (tu contacto, el punto exacto) no se publica.</p>
-
-          <article class="overflow-hidden rounded-[22px] border-2 border-black shadow-[4px_4px_0_0_#000] dark:shadow-[4px_4px_0_0_var(--color-neon-lime)]" aria-label="Vista previa del testimonio publicado">
-            <header class="space-y-1.5 p-4 text-black" :style="{ backgroundColor: categoryMeta?.color, color: categoryMeta?.ink }">
-              <p class="inline-flex items-center gap-1.5 text-xs font-bold">
-                <CategoryIcon :category="guide.category" class="size-4" />
-                {{ categoryMeta?.label }}
-              </p>
-              <p class="w-fit rounded-full border-2 border-black bg-white px-2 py-0.5 text-[10px] font-black tracking-wider text-black uppercase">
-                Afirmación del testimonio
-              </p>
-              <h4 class="font-wide text-xl leading-tight font-black">{{ guide.title }}</h4>
-              <p class="text-sm font-semibold">{{ guide.publicPlace }}</p>
-              <p class="text-xs opacity-80">
-                <template v-if="input.since">Desde: {{ SINCE_LABELS[input.since].toLowerCase() }}</template
-                ><template v-if="guide.ongoing"> · sigue pasando</template> · Publicado por {{ guide.author }}
-              </p>
-            </header>
-            <div class="on-light space-y-3 bg-white p-4 text-sm text-black">
-              <p class="whitespace-pre-line">{{ input.testimony.trim() }}</p>
-              <div class="space-y-1 rounded-2xl border-2 border-black bg-brand-orange p-3">
-                <p class="text-[11px] font-black tracking-wider uppercase">El Tribunal pregunta</p>
-                <p class="font-semibold">{{ guide.question }}</p>
-              </div>
-              <ul v-if="!guide.hydrocarbons" class="list-disc space-y-1 pl-5">
-                <li>Responsable: <span class="font-bold">{{ guide.responsible }}</span> ({{ guide.duty.source }})</li>
-                <li v-if="guide.rights[0]">
-                  {{ guide.rights[0].name }} ({{ guide.rights[0].article }})<template v-if="guide.rights.length > 1"> y {{ guide.rights.length - 1 }} derechos más</template>
-                </li>
-                <li v-if="guide.commitment">Compromiso: {{ guide.commitment.fuente }}</li>
-              </ul>
-              <p class="text-xs text-black/70">Fotos: el equipo las revisa antes de publicarlas.</p>
-            </div>
-          </article>
-        </section>
-      </li>
-
-      <!-- 10 · Avisos -->
+      <!-- Avisos -->
       <li>
         <span class="guide-arrow" aria-hidden="true" />
         <section class="space-y-2 rounded-[22px] border-2 border-dashed border-ink p-4" aria-labelledby="g-notices">

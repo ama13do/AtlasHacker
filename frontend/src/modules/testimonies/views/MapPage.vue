@@ -6,7 +6,6 @@ import { useRoute, useRouter } from 'vue-router'
 import { MapView, type MapPoint } from '@/modules/map'
 import { categoryIconSvg, categoryStyle } from '@testimonies/data/categories'
 import { ACCENT_CLASSES, codeFromSlug, DEFAULT_MAP_CODE, FALLBACK_DOSSIER, mapInfo } from '@testimonies/data/maps'
-import { provideMainMapPicker } from '@testimonies/composables/useMainMapPicker'
 import { useMapRealtime } from '@testimonies/composables/useMapRealtime'
 import { useCategoriesStore } from '@testimonies/stores/categories'
 import { useTestimoniesStore } from '@testimonies/stores/testimonies'
@@ -108,49 +107,8 @@ const mapView = ref<InstanceType<typeof MapView> | null>(null)
 // Lista en móvil (hoja inferior)
 const mobileList = ref(false)
 
-// --- Formulario (ruta hija): panel a un lado del mapa en escritorio; hoja inferior en móvil ---
-const formOpen = computed(() => route.name === 'testimony-new')
-watch(
-  formOpen,
-  (open) => {
-    if (!open) return
-    store.select(null)
-    store.closeStory()
-    mobileList.value = false
-  },
-  { immediate: true },
-)
-
 const isMobile = ref(window.innerWidth < MD_BREAKPOINT)
 const onResize = () => (isMobile.value = window.innerWidth < MD_BREAKPOINT)
-
-// Hoja del formulario en móvil: casi toda la pantalla para escribir; baja a ~60 % mientras se marca el lugar
-// (el mapa queda arriba, chico). Al escribir en un campo vuelve a crecer: con el teclado abierto no quedaba espacio
-const sheetExpanded = ref(true)
-function onSheetFocus(e: FocusEvent) {
-  const el = e.target as HTMLElement
-  if (isMobile.value && el.matches('input:not([type=checkbox]):not([type=radio]), textarea, select')) sheetExpanded.value = true
-}
-
-// El paso de ubicación pone el mapa en modo «marcar»: clic o arrastrar la chincheta
-const picker = provideMainMapPicker((coordinates, zoom) => mapView.value?.flyTo(coordinates, pickPadding(), zoom))
-const picking = picker.active
-const pickedPoint = picker.point
-// El paso 1 ya trae la ubicación: la hoja arranca grande para escribir y solo baja al marcar un punto o con «Ver mapa»
-watch(picking, (on) => {
-  if (!on) sheetExpanded.value = true
-})
-// Al marcar o elegir un lugar (en celular), la hoja baja para mostrar la chincheta en el mapa
-watch(pickedPoint, (point, before) => {
-  if (isMobile.value && picking.value && point && point !== before) {
-    ;(document.activeElement as HTMLElement | null)?.blur()
-    sheetExpanded.value = false
-  }
-})
-
-function pickPadding() {
-  return isMobile.value ? { top: 70, bottom: window.innerHeight * 0.62, left: 0, right: 0 } : { top: 140, bottom: 40, left: 40, right: 40 }
-}
 
 // --- Pines ---
 const points = computed<MapPoint[]>(() =>
@@ -196,7 +154,7 @@ function onSidebarSelect(id: string | null) {
 
 // Esc cierra el testimonio abierto y, después, el estado elegido (el visor de historias maneja su propio Esc)
 function onKeydown(e: KeyboardEvent) {
-  if (e.key !== 'Escape' || storyIndex.value !== null || formOpen.value) return
+  if (e.key !== 'Escape' || storyIndex.value !== null) return
   if (mobileList.value) mobileList.value = false
   else if (selectedId.value) store.select(null)
   else if (selectedState.value) setState(null)
@@ -233,7 +191,6 @@ function viewOnMap(id: string, openComments = false) {
 }
 
 // ?t=<id>: abrir un testimonio concreto (p. ej. tras crearlo) y limpiar la URL.
-// Se vigila porque el mapa sigue montado mientras el formulario está abierto
 function openFromQuery() {
   const id = route.query.t
   if (typeof id !== 'string' || status.value !== 'ready') return
@@ -289,11 +246,10 @@ onBeforeUnmount(() => {
 
 <template>
   <main class="fixed inset-0 flex overflow-hidden bg-surface">
-    <!-- Lista o detalle (escritorio). Con el formulario abierto se oculta salvo en pantallas muy anchas -->
+    <!-- Lista o detalle (escritorio) -->
     <TestimonySidebar
       ref="sidebarRef"
-      class="tm-slide-in w-[25rem] shrink-0 border-r-2 border-ink"
-      :class="formOpen ? 'hidden 2xl:flex' : 'hidden md:flex'"
+      class="tm-slide-in hidden w-[25rem] shrink-0 border-r-2 border-ink md:flex"
       :map="map"
       :testimonies="recent"
       :total="items.length"
@@ -315,7 +271,7 @@ onBeforeUnmount(() => {
     <!-- Región del mapa -->
     <div class="relative h-full min-w-0 flex-1">
       <MapLogo
-        v-if="map.logo && !formOpen"
+        v-if="map.logo"
         :logo="map.logo"
         alt=""
         class="pointer-events-none absolute top-5 right-6 z-20 hidden w-32 -rotate-2 md:block xl:w-40"
@@ -326,9 +282,7 @@ onBeforeUnmount(() => {
         :points="points"
         selectable-states
         :selected-state="selectedState"
-        :selected-id="picking ? null : selectedId"
-        :pickable="picking"
-        :pick-point="pickedPoint"
+        :selected-id="selectedId"
         detail="states+cities"
         navigation-position="bottom-right"
         :fit-padding="isMobile ? { top: 150, bottom: 30, left: 30, right: 30 } : { top: 150, bottom: 90, left: 40, right: 100 }"
@@ -336,7 +290,6 @@ onBeforeUnmount(() => {
         intro
         @hover="hoveredId = $event"
         @select-state="setState"
-        @pick="picker.pick"
         @select="focusTestimony"
       />
 
@@ -344,7 +297,7 @@ onBeforeUnmount(() => {
       <header
         class="pointer-events-none absolute inset-x-0 top-0 z-10 bg-linear-to-b from-surface via-surface/85 to-transparent pt-[max(env(safe-area-inset-top),0.75rem)] pb-6"
       >
-        <div v-if="!formOpen" class="pointer-events-auto flex items-center gap-2 px-3 pb-2 md:hidden">
+        <div class="pointer-events-auto flex items-center gap-2 px-3 pb-2 md:hidden">
           <RouterLink :to="{ name: 'home' }" class="icon-btn size-9" aria-label="Volver a los mapas">
             <svg viewBox="0 0 24 24" class="size-4" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="M19 12H5M11 18l-6-6 6-6" />
@@ -363,15 +316,15 @@ onBeforeUnmount(() => {
           <ThemeToggle class="size-9" />
         </div>
 
-        <StoriesBar v-if="!picking" class="pointer-events-auto" :stories="popular" :loading="loading" @open="store.openStory" />
+        <StoriesBar class="pointer-events-auto" :stories="popular" :loading="loading" @open="store.openStory" />
 
         <!-- Filtros (móvil; en escritorio están en la barra lateral) -->
-        <div v-if="!picking && !formOpen && !selected" class="pointer-events-auto mt-1 overflow-x-auto px-3 pb-1 [scrollbar-width:none] md:hidden">
+        <div v-if="!selected" class="pointer-events-auto mt-1 overflow-x-auto px-3 pb-1 [scrollbar-width:none] md:hidden">
           <CategoryFilters scroll />
         </div>
 
         <!-- Estado elegido (móvil; en escritorio va en la barra lateral) -->
-        <div v-if="selectedStateName && !picking" class="pointer-events-auto flex justify-center px-4 pt-2 md:hidden">
+        <div v-if="selectedStateName" class="pointer-events-auto flex justify-center px-4 pt-2 md:hidden">
           <button
             type="button"
             class="chip bg-neon-lime px-3 py-1.5 text-sm text-black shadow-[2px_2px_0_0_#000]"
@@ -398,7 +351,7 @@ onBeforeUnmount(() => {
       <!-- Testimonio abierto (escritorio): recordatorio arriba del mapa -->
       <Transition enter-from-class="-translate-y-4 opacity-0" enter-active-class="transition duration-300" leave-to-class="opacity-0" leave-active-class="transition duration-150">
         <div
-          v-if="selected && !formOpen && !picking"
+          v-if="selected"
           class="absolute top-[9.5rem] left-1/2 z-20 hidden -translate-x-1/2 items-center gap-2 rounded-full border-2 border-black bg-white py-1 pr-1 pl-3 text-sm font-bold text-black shadow-[3px_3px_0_0_#000] md:flex"
         >
           <span class="size-2.5 animate-pulse rounded-full bg-black" aria-hidden="true" />
@@ -412,7 +365,7 @@ onBeforeUnmount(() => {
       <!-- Carrete de evidencias del testimonio abierto (escritorio) -->
       <Transition enter-from-class="translate-y-full opacity-0" enter-active-class="transition duration-300 ease-out" leave-to-class="translate-y-full opacity-0" leave-active-class="transition duration-200">
         <section
-          v-if="selected && selectedDetail?.files.length && !formOpen"
+          v-if="selected && selectedDetail?.files.length"
           class="absolute inset-x-6 bottom-24 z-20 hidden rounded-[22px] border-2 border-ink bg-card/95 px-4 pt-3 pb-2 shadow-brut-lg backdrop-blur md:block lg:right-24"
           aria-label="Evidencias del testimonio abierto"
         >
@@ -424,14 +377,6 @@ onBeforeUnmount(() => {
         </section>
       </Transition>
 
-
-      <!-- Marcando el lugar del formulario -->
-      <p
-        v-if="picking"
-        class="pointer-events-none absolute top-[max(env(safe-area-inset-top),1rem)] left-1/2 z-20 w-max max-w-[92%] -translate-x-1/2 rounded-full border-2 border-black bg-neon-lime px-4 py-2 text-center text-sm font-bold text-black shadow-[3px_3px_0_0_#000] md:top-6"
-      >
-        {{ pickedPoint ? 'Arrastra la chincheta para ajustar el lugar' : 'Toca el mapa o busca el lugar en el formulario' }}
-      </p>
 
       <!-- Aviso: el testimonio abierto dejó de ser público -->
       <p
@@ -450,7 +395,7 @@ onBeforeUnmount(() => {
         leave-active-class="transition duration-200 ease-in"
       >
         <TestimonyCard
-          v-if="selected && !formOpen"
+          v-if="selected"
           ref="mobileCardRef"
           :key="selected.id"
           :testimony="selected"
@@ -466,8 +411,9 @@ onBeforeUnmount(() => {
 
       <!-- Sin testimonios o error al cargar (móvil) -->
       <FeedNotice
-        v-if="notice && !formOpen"
+        v-if="notice"
         :kind="notice"
+        :map-slug="map.slug"
         class="card-brut absolute inset-x-4 bottom-24 z-10 md:hidden"
         @retry="store.load"
       />
@@ -476,7 +422,6 @@ onBeforeUnmount(() => {
       <!-- Barra inferior del mapa: centrada respecto a la SECCIÓN DEL MAPA (contenedor de ancho completo, sin
            transformaciones que se peleen con las animaciones). Móvil: lista · Subir testimonio · ayuda -->
       <div
-        v-if="!formOpen"
         class="pointer-events-none absolute inset-x-0 bottom-[calc(max(env(safe-area-inset-bottom),0.5rem)+0.5rem)] z-20 flex items-center justify-center gap-2.5 px-3 md:bottom-6"
         :class="{ 'max-md:hidden': selected }"
       >
@@ -526,7 +471,7 @@ onBeforeUnmount(() => {
 
       <!-- Primera vez (escritorio): a la izquierda, a la misma altura que «Subir testimonio» -->
       <div
-        v-if="helpHint && !showIntro && !formOpen && !selected"
+        v-if="helpHint && !showIntro && !selected"
         class="absolute bottom-6 left-6 z-20 hidden max-w-[16rem] items-center gap-2 rounded-2xl border-2 border-black bg-white py-1.5 pr-1.5 pl-3 text-sm font-bold text-black shadow-[3px_3px_0_0_#000] md:flex lg:max-w-xs"
       >
         <button type="button" class="text-left leading-tight underline decoration-2 underline-offset-2" @click="openHelp">¿Primera vez aquí? Mira cómo funciona</button>
@@ -570,39 +515,6 @@ onBeforeUnmount(() => {
       </div>
     </Transition>
     <div v-if="mobileList" class="fixed inset-0 z-30 bg-black/40 md:hidden" aria-hidden="true" @click="mobileList = false" />
-
-    <!-- Subir testimonio: panel a un lado del mapa (escritorio) u hoja inferior (móvil) -->
-    <RouterView v-slot="{ Component }">
-      <Transition
-        enter-from-class="translate-y-full md:translate-y-0 md:translate-x-full"
-        leave-to-class="translate-y-full md:translate-y-0 md:translate-x-full"
-        enter-active-class="transition duration-300 ease-out"
-        leave-active-class="transition duration-200 ease-in"
-      >
-        <section
-          v-if="Component"
-          class="fixed inset-x-0 bottom-0 z-40 flex flex-col overflow-hidden rounded-t-[28px] border-t-2 border-ink bg-surface shadow-[0_-5px_0_0_var(--shadow-c)] transition-[height] duration-300 md:static md:z-auto md:h-full! md:w-[30rem] md:shrink-0 md:rounded-none md:border-t-0 md:border-l-2 md:shadow-none xl:w-[34rem]"
-          :class="sheetExpanded ? 'h-[calc(100dvh-env(safe-area-inset-top)-0.75rem)]' : 'h-[62dvh]'"
-          aria-label="Subir testimonio"
-          @focusin="onSheetFocus"
-        >
-          <!-- Móvil: asa + botón claro para alternar entre el formulario y el mapa -->
-          <div class="flex shrink-0 items-center justify-between gap-2 px-4 pt-2 md:hidden">
-            <span class="block h-1.5 w-10 rounded-full bg-fg/30" aria-hidden="true" />
-            <button
-              type="button"
-              class="inline-flex items-center gap-1.5 rounded-full border-2 border-ink bg-card px-3 py-1 text-xs font-black uppercase shadow-brut-sm"
-              :aria-expanded="sheetExpanded"
-              @click="sheetExpanded = !sheetExpanded"
-            >
-              <svg viewBox="0 0 24 24" class="size-3.5 transition-transform" :class="{ 'rotate-180': !sheetExpanded }" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
-              {{ sheetExpanded ? 'Ver mapa' : 'Ver formulario' }}
-            </button>
-          </div>
-          <component :is="Component" class="min-h-0 flex-1" />
-        </section>
-      </Transition>
-    </RouterView>
 
     <MapHelp v-if="helpOpen" @close="helpOpen = false" />
 

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { LIMITS, useTestimonyFormContext } from '@testimonies/composables/useTestimonyForm'
-import { SINCE_LABELS, type Since } from '@testimonies/data/facts'
+import type { Since } from '@testimonies/data/facts'
 import ChoiceGroup, { type Choice } from '@testimonies/components/form/ChoiceGroup.vue'
 import FormField from '@testimonies/components/form/FormField.vue'
 import LocationPicker from '@testimonies/components/form/LocationPicker.vue'
@@ -27,7 +27,11 @@ function onPlace(place: Place | null) {
   fill('municipality', place?.municipality ?? null)
 }
 
-const sinceOptions = (Object.keys(SINCE_LABELS) as Since[]).map((value) => ({ value, label: SINCE_LABELS[value] }))
+const sinceOptions: Choice<Since>[] = [
+  { value: 'este_anio', label: 'Este año' },
+  { value: 'uno_a_tres_anios', label: 'Hace entre 1 y 3 años' },
+  { value: 'mas_de_tres_anios', label: 'Hace más de 3 años' },
+]
 const ongoingOptions: Choice<boolean>[] = [
   { value: true, label: 'Sí' },
   { value: false, label: 'No' },
@@ -81,12 +85,12 @@ const ongoingOptions: Choice<boolean>[] = [
     <section class="space-y-6">
       <ChoiceGroup
         v-model="draft.since"
-        label="¿Desde cuándo pasa?"
+        label="¿Cuándo comenzó?"
         required
         :options="sinceOptions"
         :columns="1"
         :error="errors.since"
-        help="Las leyes eléctricas cambiaron en 2025: saber desde cuándo pasa dice qué normas aplicaban."
+        help="Una fecha aproximada ayuda a ubicar lo que pasó y qué reglas estaban vigentes en ese momento."
       />
       <ChoiceGroup
         v-model="draft.ongoing"
@@ -95,7 +99,6 @@ const ongoingOptions: Choice<boolean>[] = [
         :options="ongoingOptions"
         :columns="2"
         :error="errors.ongoing"
-        help="Si sigue pasando, se aplican las leyes actuales a lo que continúa."
       />
     </section>
   </div>

@@ -83,7 +83,7 @@ const assigned = computed(() => (classified.value ? categoriesStore.bySlug(class
       <span class="min-w-0 leading-snug">
         <span class="block text-xs text-fg/60">Categoría del atlas (se asigna sola)</span>
         <span class="font-bold">{{ assigned.label }}</span>
-        <span class="text-fg/75"> › {{ SUBCATEGORY_LABELS[classified.subcategory] }}</span>
+        <span v-if="draft.facts[0] !== 'otro'" class="text-fg/75"> › {{ SUBCATEGORY_LABELS[classified.subcategory] }}</span>
       </span>
     </p>
     <p v-if="errors.facts" id="facts-error" class="text-sm text-danger">{{ errors.facts }}</p>

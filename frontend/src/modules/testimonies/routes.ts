@@ -13,15 +13,16 @@ export const testimoniesRoutes: RouteRecordRaw[] = [
     path: '/mapas/:mapa',
     name: 'map',
     component: () => import('@testimonies/views/MapPage.vue'),
-    // El formulario vive dentro del mapa: un panel a un lado (el mapa sigue a la vista para marcar el lugar)
-    children: [
-      {
-        path: 'testimonios/nuevo',
-        name: 'testimony-new',
-        component: () => import('@testimonies/views/CreateTestimonyPage.vue'),
-        props: { variant: 'panel' },
-      },
-    ],
+  },
+  {
+    path: '/mapas/:mapa/testimonios/nuevo',
+    name: 'testimony-new',
+    component: () => import('@testimonies/views/CreateTestimonyPage.vue'),
+  },
+  {
+    path: '/preguntas-frecuentes',
+    name: 'faq',
+    component: () => import('@testimonies/views/FaqPage.vue'),
   },
   {
     // Enlace del QR impreso (atlashacker.hxnf.mx/ir): cuenta la visita y lleva a la portada

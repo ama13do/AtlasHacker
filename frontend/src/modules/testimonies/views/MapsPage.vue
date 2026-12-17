@@ -39,17 +39,12 @@ const previewPoints = computed(() =>
 )
 
 const nf = new Intl.NumberFormat('es-MX')
-const lastPublished = computed(() => {
-  const at = stats.value?.lastPublishedAt
-  if (!at) return null
-  return new Date(at).toLocaleDateString('es-MX', { day: 'numeric', month: 'long' })
-})
 const statesCount = computed(() => stats.value?.byState.length ?? 0)
 
 const STEPS = [
-  { n: '01', title: 'Marca el lugar', text: 'Busca tu comunidad o arrastra la chincheta hasta el punto exacto del territorio.', color: 'bg-neon-green' },
-  { n: '02', title: 'Cuenta lo que pasa', text: 'El recibo dice, el territorio dice, la comunidad dice. Sube fotos o documentos si los tienes.', color: 'bg-brand-pink' },
-  { n: '03', title: 'El Tribunal pregunta', text: 'Tu testimonio se revisa y se suma al mapa como evidencia colectiva. Tú decides si apareces con nombre.', color: 'bg-brand-orange' },
+  { n: '01', title: 'Marca el lugar', text: 'Busca tu comunidad o marca en el mapa la zona donde ocurrió.', color: 'bg-neon-green' },
+  { n: '02', title: 'Cuenta lo que pasa', text: '¿Qué está pasando en tu territorio? ¿Cómo lo vive tu comunidad? Si tienes fotos o documentos, puedes adjuntarlos.', color: 'bg-brand-pink' },
+  { n: '03', title: 'Comparte tu testimonio', text: 'El equipo lo revisa antes de publicarlo. Tú decides si quieres que tu nombre aparezca en el mapa.', color: 'bg-brand-orange' },
 ] as const
 
 onMounted(async () => {
@@ -69,7 +64,7 @@ onMounted(async () => {
       <!-- Encabezado compacto: el protagonista es el mapa -->
       <section class="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
         <h1 class="text-2xl leading-tight font-black uppercase md:text-3xl">
-          Mapas por <span class="hl-box hl-pink" style="--hl-rot: -1.5deg">Nuestro Futuro</span>
+          <span class="hl-box hl-pink" style="--hl-rot: -1.5deg">Atlas Hacker</span>
         </h1>
         <ul class="flex flex-wrap gap-2 text-xs font-bold" aria-label="En cifras">
           <li class="chip bg-neon-green px-3 py-1 text-black">
@@ -79,12 +74,31 @@ onMounted(async () => {
           <li v-if="statesCount" class="chip bg-brand-blue px-3 py-1 text-white">
             <span class="font-wide text-sm">{{ statesCount }}</span> {{ statesCount === 1 ? 'estado' : 'estados' }}
           </li>
-          <li v-if="lastPublished" class="chip bg-card px-3 py-1">Último: {{ lastPublished }}</li>
         </ul>
       </section>
-      <p class="mt-2 max-w-3xl text-sm opacity-75">
-        Lo que pasa en los territorios también es evidencia. Entra a un mapa para explorar testimonios de personas y comunidades, o para marcar el tuyo.
-      </p>
+      <div class="mt-4 max-w-3xl space-y-2 leading-relaxed">
+        <p>Decisiones sobre cómo producimos y distribuimos la energía pueden agravar el calor extremo, la falta de agua, los apagones y la mala calidad del aire. Esas decisiones se pueden cambiar.</p>
+        <p class="font-bold">Tu testimonio puede ayudar a llevar ante el Tribunal Popular por Nuestro Futuro a quienes contribuyen a la crisis climática en México.</p>
+      </div>
+      <div class="mt-5 flex flex-wrap gap-3.5">
+        <RouterLink
+          :to="{ name: 'testimony-new', params: { mapa: featured.slug } }"
+          class="btn-hxnf btn-lime uppercase"
+          @click="track('click_cta', { boton: 'subir_testimonio', ubicacion: 'portada' })"
+        >
+          Sube tu testimonio
+        </RouterLink>
+        <RouterLink
+          :to="{ name: 'map', params: { mapa: featured.slug } }"
+          class="btn-hxnf btn-ink uppercase"
+          @click="track('click_cta', { boton: 'entrar_mapa', ubicacion: 'portada' })"
+        >
+          Ver el mapa
+        </RouterLink>
+        <RouterLink :to="{ name: 'faq' }" class="self-center text-sm font-semibold underline underline-offset-4 hover:text-accent-ink">
+          Preguntas frecuentes
+        </RouterLink>
+      </div>
       <p v-if="configFailed" class="mt-2 text-sm opacity-70" role="status">No pudimos cargar la lista de mapas; mostramos el principal.</p>
 
       <!-- Mapa principal y, a su derecha, cómo funciona (en celular, debajo) -->
@@ -92,16 +106,12 @@ onMounted(async () => {
         <article class="card-brut-lg overflow-hidden" aria-labelledby="featured-title">
           <div class="grid lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
             <div class="order-2 flex flex-col p-6 md:p-8 lg:order-1">
-              <div class="flex flex-wrap items-center gap-2">
-                <span class="chip bg-black text-white dark:bg-white dark:text-black">{{ featured.code }}</span>
-                <span class="chip" :class="[ACCENT_CLASSES[featured.accent].bg, ACCENT_CLASSES[featured.accent].text]">{{ featured.kicker }}</span>
-              </div>
               <!-- Con logo de campaña: en celular va dentro de la vista previa del mapa (se ve primero); en escritorio, aquí -->
-              <h2 v-if="featured.logo" id="featured-title" class="lg:mt-5">
+              <h2 v-if="featured.logo" id="featured-title">
                 <span class="sr-only lg:hidden">{{ featured.title }}</span>
                 <MapLogo :logo="featured.logo" :alt="featured.title" class="hidden w-full max-w-[25rem] -rotate-1 lg:block" />
               </h2>
-              <h2 v-else id="featured-title" class="mt-4 text-3xl leading-[1.15] font-black uppercase md:text-[2.6rem]">
+              <h2 v-else id="featured-title" class="text-3xl leading-[1.15] font-black uppercase md:text-[2.6rem]">
                 <span class="hl-box hl-wrap" :class="ACCENT_CLASSES[featured.accent].hl" style="--hl-rot: -1deg; --hl-delay: 0.3s">
                   {{ featured.title }}
                 </span>
@@ -118,31 +128,9 @@ onMounted(async () => {
                 </li>
               </ul>
 
-              <div class="mt-auto grid gap-3.5 pt-7">
-                <RouterLink
-                :to="{ name: 'map', params: { mapa: featured.slug } }"
-                class="btn-hxnf btn-ink min-h-15 w-full text-lg md:text-xl"
-                @click="track('click_cta', { boton: 'entrar_mapa', ubicacion: 'portada' })"
-              >
-                  Entrar al mapa
-                  <svg viewBox="0 0 24 24" class="size-5" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <path d="M5 12h14M13 6l6 6-6 6" />
-                  </svg>
-                </RouterLink>
-                <RouterLink
-                :to="{ name: 'testimony-new', params: { mapa: featured.slug } }"
-                class="btn-hxnf btn-lime min-h-15 w-full text-lg md:text-xl"
-                @click="track('click_cta', { boton: 'subir_testimonio', ubicacion: 'portada' })"
-              >
-                  <svg viewBox="0 0 24 24" class="size-5" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true">
-                    <path d="M12 5v14M5 12h14" />
-                  </svg>
-                  Subir testimonio
-                </RouterLink>
-              </div>
             </div>
 
-            <!-- Vista previa del mapa (también entra al mapa) y, debajo, la nota «Importante» -->
+            <!-- Vista previa del mapa -->
             <div class="order-1 flex flex-col border-b-2 border-ink lg:order-2 lg:border-b-0 lg:border-l-2">
               <RouterLink
                 :to="{ name: 'map', params: { mapa: featured.slug } }"
@@ -161,10 +149,6 @@ onMounted(async () => {
                   {{ store.dossier === featured.code && store.status === 'ready' ? `${nf.format(store.items.length)} en el mapa · ` : '' }}Entrar →
                 </span>
               </RouterLink>
-              <p class="on-light border-t-2 border-ink bg-neon-lime px-5 py-3.5 text-sm leading-relaxed text-black md:px-6">
-                <span class="font-black uppercase">Importante · </span>Estos mapas no son una declaración jurídica oficial ni sustituyen una denuncia formal. Son una
-                herramienta de documentación y participación para el Tribunal Popular por Nuestro Futuro, impulsada por Hackers x Nuestro Futuro.
-              </p>
             </div>
           </div>
         </article>
@@ -192,12 +176,8 @@ onMounted(async () => {
         <div class="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
           <article v-for="m in others" :key="m.code" class="card-brut card-lift group relative overflow-hidden">
             <RouterLink :to="{ name: 'map', params: { mapa: m.slug } }" class="flex h-full flex-col p-5 focus-visible:outline-none">
-              <div class="flex items-center gap-2">
-                <span class="chip bg-black text-white dark:bg-white dark:text-black">{{ m.code }}</span>
-                <span class="chip" :class="[ACCENT_CLASSES[m.accent].bg, ACCENT_CLASSES[m.accent].text]">{{ m.kicker }}</span>
-              </div>
-              <h3 v-if="m.logo" class="mt-4"><MapLogo :logo="m.logo" :alt="m.title" class="w-full max-w-[15rem]" /></h3>
-              <h3 v-else class="font-wide mt-4 text-2xl leading-tight font-black uppercase">{{ m.title }}</h3>
+              <h3 v-if="m.logo"><MapLogo :logo="m.logo" :alt="m.title" class="w-full max-w-[15rem]" /></h3>
+              <h3 v-else class="font-wide text-2xl leading-tight font-black uppercase">{{ m.title }}</h3>
               <p class="mt-2 line-clamp-3 text-sm opacity-80">{{ m.description }}</p>
               <span class="mt-auto inline-flex items-center gap-1.5 pt-4 text-sm font-bold uppercase">Entrar al mapa →</span>
             </RouterLink>
@@ -233,6 +213,11 @@ onMounted(async () => {
       </section>
     </main>
 
-    <SiteFooter />
+    <SiteFooter>
+      <p class="mx-auto max-w-7xl px-4 py-4 text-xs leading-relaxed text-fg/75 md:px-8">
+        <strong>Importante.</strong> Estos mapas no son una declaración jurídica oficial ni sustituyen una denuncia formal. Son una herramienta de
+        documentación y participación para el Tribunal Popular por Nuestro Futuro, impulsada por Hackers x Nuestro Futuro.
+      </p>
+    </SiteFooter>
   </div>
 </template>

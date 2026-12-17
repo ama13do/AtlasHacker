@@ -36,7 +36,7 @@ const PRESENTATION: Record<string, Partial<MapInfo>> = {
     title: 'Juicios por Nuestro Futuro',
     kicker: 'Testimonios',
     description:
-      'Testimonios de personas y comunidades sobre cómo les afecta el sistema energético nacional: apagones, cobros, megaproyectos y crisis climática. Cada historia marcada en el territorio es evidencia para el Tribunal Popular.',
+      'El sector energético es el que más gases de efecto invernadero emite en México. Tu experiencia puede servir como prueba para que el Tribunal Popular documente cómo las decisiones sobre energía afectan a tu comunidad.',
     accent: 'green',
     sticker: 'rayo',
     logo: LOGOS.juicios,

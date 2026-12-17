@@ -200,8 +200,8 @@ defineExpose({
           </li>
         </ul>
 
-        <FeedNotice v-else-if="status === 'error'" kind="error" class="mt-6" @retry="emit('retry')" />
-        <FeedNotice v-else-if="!total" kind="empty" class="mt-6" />
+        <FeedNotice v-else-if="status === 'error'" kind="error" :map-slug="map.slug" class="mt-6" @retry="emit('retry')" />
+        <FeedNotice v-else-if="!total" kind="empty" :map-slug="map.slug" class="mt-6" />
 
         <!-- Sin resultados con los filtros -->
         <div v-else-if="!testimonies.length" class="flex flex-col items-center gap-3 px-6 py-10 text-center" role="status">

@@ -16,7 +16,7 @@ const messageOf = (error: unknown) => (error as Partial<ApiError>)?.message ?? '
 
 export const useTestimoniesStore = defineStore('testimonies', () => {
   const items = ref<TestimonySummary[]>([])
-  // Expediente (mapa) cargado; los pines y los envíos son de este expediente
+  // Expediente (mapa) cargado para mostrar sus pines
   const dossier = ref<string | null>(null)
   const status = ref<LoadStatus>('idle')
   const error = ref<string | null>(null)
@@ -210,9 +210,9 @@ export const useTestimoniesStore = defineStore('testimonies', () => {
     if (selectedId.value === id) selectedId.value = null
   }
 
-  async function create(draft: TestimonyDraft, auth: Parameters<typeof testimoniesService.create>[1]) {
-    const result = await testimoniesService.create(draft, auth, dossier.value ?? undefined)
-    if (result.published) await load()
+  async function create(draft: TestimonyDraft, auth: Parameters<typeof testimoniesService.create>[1], targetDossier: string) {
+    const result = await testimoniesService.create(draft, auth, targetDossier)
+    if (result.published && dossier.value === targetDossier) await load()
     return result
   }
 

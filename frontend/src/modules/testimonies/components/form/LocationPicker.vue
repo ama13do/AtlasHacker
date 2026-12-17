@@ -1,7 +1,6 @@
 <script setup lang="ts">
-import { onBeforeUnmount, ref, watch } from 'vue'
+import { onBeforeUnmount, onMounted, ref } from 'vue'
 import { isInsideMexico, MapView, reverseGeocode, type Place } from '@/modules/map'
-import { useMainMapPicker } from '@testimonies/composables/useMainMapPicker'
 import PlaceSearch from '@testimonies/components/form/PlaceSearch.vue'
 
 import type { LocationSource } from '@testimonies/types/testimony'
@@ -14,23 +13,12 @@ const model = defineModel<[number, number] | null>({ required: true })
 
 const mapView = ref<InstanceType<typeof MapView> | null>(null)
 
-// Dentro de la vista del mapa el lugar se marca en el mapa grande (a un lado); fuera (editar desde Mi folio), en un mini-mapa
-const mainMap = useMainMapPicker()
-
-if (mainMap) {
-  mainMap.onPick((coordinates) => setPoint(coordinates))
-  mainMap.active.value = true
-  watch(model, (point) => (mainMap.point.value = point), { immediate: true })
-  // Al volver a este paso con un punto ya marcado: llevar el mapa hasta él
-  if (model.value) mainMap.flyTo(model.value, 12)
-}
+onMounted(() => {
+  if (model.value) mapView.value?.flyTo(model.value, undefined, 12)
+})
 
 onBeforeUnmount(() => {
   controller?.abort()
-  if (!mainMap) return
-  mainMap.active.value = false
-  mainMap.point.value = null
-  mainMap.onPick(null)
 })
 
 const locating = ref(false)
@@ -79,8 +67,7 @@ const ZOOM: Record<string, number> = { state: 7, county: 10, city: 12, town: 13,
 
 function onSearch(place: Place) {
   setPoint(place.coordinates, 'mapa', null, place)
-  if (mainMap) mainMap.flyTo(place.coordinates, ZOOM[place.kind] ?? 13)
-  else if (place.bounds && place.kind !== 'house') mapView.value?.fitTo(place.bounds, 30)
+  if (place.bounds && place.kind !== 'house') mapView.value?.fitTo(place.bounds, 30)
   else mapView.value?.flyTo(place.coordinates, undefined, ZOOM[place.kind] ?? 14)
 }
 
@@ -100,8 +87,7 @@ function useMyLocation() {
         return
       }
       setPoint(point, 'gps', coords.accuracy)
-      if (mainMap) mainMap.flyTo(point, 14)
-      else mapView.value?.flyTo(point, undefined, 14)
+      mapView.value?.flyTo(point, undefined, 14)
     },
     () => {
       locating.value = false
@@ -116,9 +102,7 @@ function useMyLocation() {
   <div class="space-y-3">
     <PlaceSearch :near="model" :describedby="describedby" :input-id="inputId" @select="onSearch" />
 
-    <!-- Fuera de la vista del mapa: mini-mapa con la chincheta arrastrable -->
     <div
-      v-if="!mainMap"
       class="relative h-64 overflow-hidden rounded-2xl border-2 @xl:h-72 @3xl:h-88"
       :class="error ? 'border-brand-orange' : 'border-ink'"
     >
@@ -156,14 +140,14 @@ function useMyLocation() {
         <template v-if="model">
           <span class="block font-bold">{{ resolving ? 'Buscando el nombre del lugar…' : (placeName ?? 'Lugar marcado') }}</span>
           <span class="block text-xs opacity-70">
-            {{ mainMap ? 'Arrastra la chincheta en el mapa para ajustarlo.' : 'Arrastra la chincheta para ajustarlo.' }}
+            Arrastra la chincheta para ajustarlo.
             <span class="tabular-nums">{{ model[1].toFixed(4) }}, {{ model[0].toFixed(4) }}</span>
           </span>
         </template>
         <template v-else>
           <span class="block font-bold">Aún no hay lugar marcado</span>
           <span class="block text-xs opacity-70">
-            {{ mainMap ? 'Búscalo arriba o toca el mapa a un lado del formulario.' : 'Búscalo arriba o toca el mapa.' }}
+            Búscalo arriba o toca el mapa.
           </span>
         </template>
       </span>

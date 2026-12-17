@@ -10,7 +10,7 @@ export { asText }
 // y dos preguntas. Los testimonios anteriores conservan sus respuestas del formato del Manual
 export const STEPS = [
   { title: '¿Qué pasa?', description: 'Toca una o varias. La primera que toques es la principal.' },
-  { title: '¿Dónde y desde cuándo?', description: 'Marca el lugar y dinos desde cuándo pasa.' },
+  { title: '¿Dónde y cuándo comenzó?', description: 'Marca el lugar y cuéntanos cuándo empezó.' },
   { title: 'Cuéntalo', description: 'Con tus propias palabras: qué está pasando y qué quieres preguntarle al Tribunal.' },
   { title: 'Dos preguntas', description: 'Si ya reclamaste y cómo quieres aparecer.' },
 ] as const
@@ -157,7 +157,7 @@ function validate(step: number, d: TestimonyDraft): FormErrors {
       if (!required(d.state)) e.state = 'Elige el estado.'
       if (!required(d.municipality))
         e.municipality = 'El municipio es obligatorio: sin él no podemos contar casos ni vincular compromisos de tu territorio.'
-      if (!d.since) e.since = 'Elige desde cuándo pasa.'
+      if (!d.since) e.since = 'Elige cuándo comenzó.'
       if (d.ongoing === null) e.ongoing = 'Indica si sigue pasando.'
       break
     case 2:

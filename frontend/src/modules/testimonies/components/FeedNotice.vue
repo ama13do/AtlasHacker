@@ -2,7 +2,7 @@
 // Aviso cuando no hay testimonios que mostrar: sin publicados todavía o error al cargar
 import { STICKERS } from '@/core/config/brand'
 
-defineProps<{ kind: 'empty' | 'error' }>()
+defineProps<{ kind: 'empty' | 'error'; mapSlug: string }>()
 defineEmits<{ retry: [] }>()
 </script>
 
@@ -13,7 +13,7 @@ defineEmits<{ retry: [] }>()
       <p class="font-wide text-lg font-black uppercase">Aún no hay testimonios publicados</p>
       <p class="text-sm text-fg/60">Lo que pasa en tu territorio también cuenta. Comparte el primero.</p>
       <RouterLink
-        :to="{ name: 'testimony-new' }"
+        :to="{ name: 'testimony-new', params: { mapa: mapSlug } }"
         class="btn-hxnf btn-lime btn-sm mt-1"
       >
         Comparte el primero

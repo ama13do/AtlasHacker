@@ -50,11 +50,10 @@ defineProps<{ fact: FactKey }>()
       <path d="M17 8 L33 8 M33 8 V16" />
       <path d="M30 16 H36 V20 H30 Z" />
     </template>
-    <!-- Puntos suspensivos -->
+    <!-- Nube y lluvia -->
     <template v-else>
-      <circle cx="10" cy="20" r="2.5" />
-      <circle cx="20" cy="20" r="2.5" />
-      <circle cx="30" cy="20" r="2.5" />
+      <path d="M11 25a6 6 0 1 1 0-12 9 9 0 0 1 17 2h2a5 5 0 0 1 0 10Z" />
+      <path d="m14 30-2 4m9-4-2 4m9-4-2 4" />
     </template>
   </svg>
 </template>

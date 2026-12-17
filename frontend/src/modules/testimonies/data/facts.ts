@@ -20,7 +20,7 @@ export type Threats = 'no' | 'si' | 'prefiero_no_decir'
 
 const CLIMATE = 'CLIMA'
 
-// Subcategoría de cada hecho (CHIPS de MVP-Datos). «Otro» no tiene; «Calor o clima extremo» depende de lo demás (R5)
+// Se conserva la clave «otro» para leer los testimonios y borradores guardados con el formulario anterior.
 export const FACTS: { key: FactKey; label: string; sub: string }[] = [
   { key: 'apagones', label: 'Apagones', sub: 'IE.APAGON' },
   { key: 'cortes_sin_aviso', label: 'Cortes sin aviso', sub: 'IE.CORTE_MANTENIMIENTO' },
@@ -29,7 +29,7 @@ export const FACTS: { key: FactKey; label: string; sub: string }[] = [
   { key: 'calor_clima', label: 'Calor o clima extremo', sub: CLIMATE },
   { key: 'paneles_bloqueados', label: 'No me dejan poner paneles', sub: 'IE.GD_BLOQUEADA' },
   { key: 'proyecto_territorio', label: 'Proyecto en mi territorio', sub: 'MP.SIN_MISSE' },
-  { key: 'otro', label: 'Otro', sub: '' },
+  { key: 'otro', label: 'Afectaciones por cambio climático', sub: '' },
 ]
 
 export const FACT_KEYS = FACTS.map((f) => f.key)
@@ -86,7 +86,7 @@ function climateSub(subs: string[]) {
   return 'CC.CALOR_CIUDAD'
 }
 
-// Mismas reglas que el prototipo (logic/card.ts: subPrincipal, subSecundarias). «Otro» como principal = falta de planeación
+// La opción general de cambio climático conserva la clasificación del formulario anterior.
 export function classifyFacts(facts: FactKey[]): FactClassification | null {
   if (!facts.length) return null
   const subs = facts.map(subOf)
