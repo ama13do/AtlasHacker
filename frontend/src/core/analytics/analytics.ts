@@ -8,13 +8,15 @@ import { capturePosthog } from '@/core/analytics/posthog'
 // cookies _ga. El contenedor solo debe tener etiquetas de analítica (GA4): el aviso no pide permiso para
 // publicidad. En producción usa el contenedor de HxNF; VITE_GTM_ID lo cambia. En local no carga nada.
 // Las páginas vistas las cuenta GA4 dentro del contenedor (medición mejorada: cambios de página del historial,
-// clics a sitios externos, desplazamiento). Aquí se suman los eventos propios con `track`, que llegan al
-// contenedor como eventos personalizados del dataLayer.
+// clics a sitios externos, desplazamiento). Aquí se suman los eventos propios con `track`: van a GA4 como
+// comando gtag('event') con send_to, que la etiqueta de Google del contenedor reenvía sin configurar nada en GTM
+// (sin send_to la descarta, y un evento suelto del dataLayer solo llega si alguien crea su etiqueta en GTM).
 // Privacidad: nunca se envían datos personales (nombre, correo, teléfono, folio ni texto de los testimonios):
 // solo páginas, clics y el id público del testimonio. En el panel del equipo (/admin) no se envían eventos.
 // El fragmento <noscript> de GTM no se usa: cargaría Google sin consentimiento y GA4 no mide sin JavaScript.
 
 const GTM_ID = (import.meta.env.VITE_GTM_ID as string | undefined) ?? (import.meta.env.PROD ? 'GTM-MZX7S53T' : undefined)
+const GA4_ID = (import.meta.env.VITE_GA4_ID as string | undefined) ?? (import.meta.env.PROD ? 'G-2ZMETPKMD0' : undefined)
 
 declare global {
   interface Window {
@@ -89,10 +91,12 @@ export function setupAnalytics(router: Router) {
 }
 
 // Evento de clic o acción. Nombres en snake_case; parámetros cortos y sin datos personales.
-// En GTM: activador «Evento personalizado» y etiqueta de evento de GA4 que lea los parámetros del dataLayer.
-// También llega a PostHog (posthog.ts) con el mismo nombre y parámetros.
+// Llega a GA4 solo con gtag (no crear en GTM etiquetas de GA4 para estos eventos: se contarían dos veces).
+// También va al dataLayer como evento personalizado, por si el contenedor lo usa para otra cosa, y a PostHog
+// (posthog.ts) con el mismo nombre y parámetros.
 export function track(event: string, params: Record<string, string | number | boolean | undefined> = {}) {
   capturePosthog(event, params)
   if (!loaded || isStaffArea(currentPath)) return
+  if (GA4_ID) gtag('event', event, { ...params, send_to: GA4_ID })
   dataLayer().push({ event, ...params })
 }
